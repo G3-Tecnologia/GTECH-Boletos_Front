@@ -4,12 +4,21 @@
  */
 
 /**
+ * Remove caracteres especiais mantendo apenas dígitos e letras maiúsculas (suporte a CNPJ alfanumérico)
+ * @param {string} value
+ * @returns {string}
+ */
+export function cleanAlphanumeric(value) {
+  return String(value || '').replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+}
+
+/**
  * Remove todos os caracteres não numéricos de uma string
  * @param {string} value
  * @returns {string}
  */
 export function onlyNumbers(value) {
-  return String(value).replace(/\D/g, '');
+  return String(value || '').replace(/\D/g, '');
 }
 
 /**
@@ -18,38 +27,38 @@ export function onlyNumbers(value) {
  * @returns {string}
  */
 export function formatCPF(cpf) {
-  const digits = onlyNumbers(cpf).slice(0, 11);
+  const digits = cleanAlphanumeric(cpf).slice(0, 11);
   return digits
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d{1,2})$/, '$1-$2');
+    .replace(/^([A-Za-z0-9]{3})([A-Za-z0-9])/, '$1.$2')
+    .replace(/^([A-Za-z0-9]{3})\.([A-Za-z0-9]{3})([A-Za-z0-9])/, '$1.$2.$3')
+    .replace(/^([A-Za-z0-9]{3})\.([A-Za-z0-9]{3})\.([A-Za-z0-9]{3})([A-Za-z0-9]{1,2})$/, '$1.$2.$3-$4');
 }
 
 /**
- * Formata CNPJ: 00.000.000/0000-00
+ * Formata CNPJ: 00.000.000/0000-00 (suporta caracteres alfanuméricos)
  * @param {string} cnpj - CNPJ com ou sem formatação
  * @returns {string}
  */
 export function formatCNPJ(cnpj) {
-  const digits = onlyNumbers(cnpj).slice(0, 14);
+  const digits = cleanAlphanumeric(cnpj).slice(0, 14);
   return digits
-    .replace(/(\d{2})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d)/, '$1.$2')
-    .replace(/(\d{3})(\d)/, '$1/$2')
-    .replace(/(\d{4})(\d{1,2})$/, '$1-$2');
+    .replace(/^([A-Za-z0-9]{2})([A-Za-z0-9])/, '$1.$2')
+    .replace(/^([A-Za-z0-9]{2})\.([A-Za-z0-9]{3})([A-Za-z0-9])/, '$1.$2.$3')
+    .replace(/^([A-Za-z0-9]{2})\.([A-Za-z0-9]{3})\.([A-Za-z0-9]{3})([A-Za-z0-9])/, '$1.$2.$3/$4')
+    .replace(/^([A-Za-z0-9]{2})\.([A-Za-z0-9]{3})\.([A-Za-z0-9]{3})\/([A-Za-z0-9]{4})([A-Za-z0-9]{1,2})$/, '$1.$2.$3/$4-$5');
 }
 
 /**
- * Formata automaticamente CPF ou CNPJ baseado na quantidade de dígitos
+ * Formata automaticamente CPF ou CNPJ baseado na quantidade de dígitos e caracteres
  * @param {string} value
  * @returns {string}
  */
 export function formatDocument(value) {
-  const digits = onlyNumbers(value);
-  if (digits.length <= 11) {
-    return formatCPF(digits);
+  const clean = cleanAlphanumeric(value);
+  if (clean.length <= 11) {
+    return formatCPF(clean);
   }
-  return formatCNPJ(digits);
+  return formatCNPJ(clean);
 }
 
 /**
@@ -120,20 +129,33 @@ export function validateCNPJ(cnpj) {
 }
 
 /**
- * Valida documento (CPF ou CNPJ) automaticamente
+ * Valida documento (CPF ou CNPJ tradicional ou alfanumérico) automaticamente
  * @param {string} document
- * @returns {{ valid: boolean, type: 'CPF' | 'CNPJ' | null }}
+ * @returns {{ valid: boolean, type: 'CPF' | 'CNPJ' | 'ALPHANUMERIC' | null }}
  */
 export function validateDocument(document) {
-  const digits = onlyNumbers(document);
+  const clean = cleanAlphanumeric(document);
 
-  if (digits.length <= 11) {
-    return { valid: validateCPF(digits), type: 'CPF' };
+  if (!clean || clean.length < 11 || clean.length > 18) {
+    return { valid: false, type: null };
   }
-  if (digits.length <= 14) {
-    return { valid: validateCNPJ(digits), type: 'CNPJ' };
+
+  const hasLetters = /[A-Z]/.test(clean);
+  if (hasLetters) {
+    // Documento alfanumérico (novo CNPJ ou formato especial)
+    return { valid: true, type: 'ALPHANUMERIC' };
   }
-  return { valid: false, type: null };
+
+  // Documentos puramente numéricos
+  if (clean.length === 11) {
+    return { valid: validateCPF(clean), type: 'CPF' };
+  }
+  if (clean.length === 14) {
+    return { valid: validateCNPJ(clean), type: 'CNPJ' };
+  }
+
+  // Comprimentos intermediários ou maiores que contêm apenas números
+  return { valid: clean.length >= 11 && clean.length <= 18, type: 'ALPHANUMERIC' };
 }
 
 /**

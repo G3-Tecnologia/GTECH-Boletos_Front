@@ -1,12 +1,15 @@
 import { useState, useRef, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import HelpModal from './HelpModal';
 
 export default function Header() {
   const { user, logout } = useAuth();
-  const { theme, toggleTheme, isDark } = useTheme();
+  const { toggleTheme, isDark } = useTheme();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const profileRef = useRef(null);
 
   // Fecha o dropdown ao clicar fora
@@ -31,53 +34,47 @@ export default function Header() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showLogoutConfirm]);
 
-  // Número do WhatsApp para atendimento
-  const whatsappNumber = '558195630100';
-  const whatsappMessage = encodeURIComponent('Olá! Gostaria de suporte no Portal Financeiro.');
-  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`;
-
   return (
     <>
       <header className="sticky top-0 z-40 w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16">
             {/* Logo e Nome da Aplicação */}
-            <div className="flex items-center gap-3 sm:gap-5">
-              <a href="/dashboard" className="flex items-center gap-2.5 group">
+            <div className="flex items-center gap-2 sm:gap-5 min-w-0">
+              <Link to="/dashboard" className="flex items-center gap-2 sm:gap-2.5 group shrink-0">
                 <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm group-hover:bg-blue-700 transition-colors">
                   <svg className="w-4 h-4 sm:w-4.5 sm:h-4.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
                   </svg>
                 </div>
-                <span className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+                <span className="text-sm xs:text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                   Portal <span className="text-blue-600 dark:text-blue-400">Financeiro</span>
                 </span>
-              </a>
+              </Link>
 
               {/* Atalhos: Início e Atendimento */}
-              <nav className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-3 sm:pl-4">
+              <nav className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-700 pl-2 sm:pl-4">
                 {/* Atalho Início */}
-                <a
-                  href="/dashboard"
-                  className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
+                <Link
+                  to="/dashboard"
+                  className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-semibold text-blue-700 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/60 hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors"
                   title="Voltar ao início do painel"
                 >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                     <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
                   </svg>
-                  <span>Início</span>
-                </a>
+                  <span className="hidden xs:inline">Início</span>
+                </Link>
 
                 {/* Atalho Atendimento */}
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Abrir canal de atendimento"
+                <button
+                  type="button"
+                  onClick={() => setIsHelpOpen(true)}
+                  className="px-2 sm:px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                  title="Central de Atendimento e Suporte"
                 >
                   Atendimento
-                </a>
+                </button>
               </nav>
             </div>
 
@@ -124,7 +121,7 @@ export default function Header() {
 
                 {/* Menu Dropdown de Perfil */}
                 {isProfileOpen && (
-                  <div className="absolute right-0 mt-2 w-72 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-4 text-xs z-50 animate-in fade-in zoom-in-95 duration-150">
+                  <div className="absolute right-0 mt-2 w-72 max-w-[calc(100vw-2rem)] bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-xl p-4 text-xs z-50 animate-in fade-in zoom-in-95 duration-150">
                     <div className="flex items-center gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                       <div className="w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-bold text-xs shadow-sm shrink-0">
                         {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
@@ -224,6 +221,9 @@ export default function Header() {
           </div>
         </div>
       )}
+
+      {/* Modal Institucional de Atendimento */}
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </>
   );
 }

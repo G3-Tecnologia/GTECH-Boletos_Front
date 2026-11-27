@@ -1,58 +1,74 @@
+import { useMemo } from 'react';
 import { formatCurrency } from '../utils/formatters';
 
 export default function StatsCards({ boletos, activeFilter, onSelectFilter }) {
-  const totalCount = boletos.length;
-  const pagos = boletos.filter((b) => b.status === 'pago');
-  const pendentes = boletos.filter((b) => b.status === 'pendente');
-  const vencidos = boletos.filter((b) => b.status === 'vencido');
+  const cards = useMemo(() => {
+    const totalCount = boletos.length;
+    let pagosCount = 0;
+    let pendentesCount = 0;
+    let vencidosCount = 0;
+    let totalPago = 0;
+    let totalPendente = 0;
+    let totalVencido = 0;
 
-  const totalPago = pagos.reduce((acc, b) => acc + (b.valorPago || 0), 0);
-  const totalPendente = pendentes.reduce((acc, b) => acc + b.valor, 0);
-  const totalVencido = vencidos.reduce((acc, b) => acc + b.valor, 0);
-  const totalGeral = totalPago + totalPendente + totalVencido;
+    for (const b of boletos) {
+      if (b.status === 'pago') {
+        pagosCount++;
+        totalPago += b.valorPago || 0;
+      } else if (b.status === 'pendente') {
+        pendentesCount++;
+        totalPendente += b.valor || 0;
+      } else if (b.status === 'vencido') {
+        vencidosCount++;
+        totalVencido += b.valor || 0;
+      }
+    }
 
-  const cards = [
-    {
-      id: 'todos',
-      label: 'Volume Total',
-      count: totalCount,
-      amount: totalGeral,
-      detail: `${totalCount} títulos emitidos`,
-      badge: '100%',
-      badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
-      activeClass: 'border-blue-600 dark:border-blue-500 ring-1 ring-blue-600 dark:ring-blue-500',
-    },
-    {
-      id: 'pago',
-      label: 'Títulos Liquidados',
-      count: pagos.length,
-      amount: totalPago,
-      detail: `${pagos.length} boletos compensados`,
-      badge: totalCount > 0 ? `${Math.round((pagos.length / totalCount) * 100)}%` : '0%',
-      badgeClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800',
-      activeClass: 'border-emerald-600 dark:border-emerald-500 ring-1 ring-emerald-600 dark:ring-emerald-500',
-    },
-    {
-      id: 'pendente',
-      label: 'A Compensar',
-      count: pendentes.length,
-      amount: totalPendente,
-      detail: `${pendentes.length} no prazo de vencimento`,
-      badge: totalCount > 0 ? `${Math.round((pendentes.length / totalCount) * 100)}%` : '0%',
-      badgeClass: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800',
-      activeClass: 'border-blue-600 dark:border-blue-500 ring-1 ring-blue-600 dark:ring-blue-500',
-    },
-    {
-      id: 'vencido',
-      label: 'Vencidos / Em Mora',
-      count: vencidos.length,
-      amount: totalVencido,
-      detail: `${vencidos.length} requer atenção`,
-      badge: totalCount > 0 ? `${Math.round((vencidos.length / totalCount) * 100)}%` : '0%',
-      badgeClass: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800',
-      activeClass: 'border-rose-600 dark:border-rose-500 ring-1 ring-rose-600 dark:ring-rose-500',
-    },
-  ];
+    const totalGeral = totalPago + totalPendente + totalVencido;
+
+    return [
+      {
+        id: 'todos',
+        label: 'Volume Total',
+        count: totalCount,
+        amount: totalGeral,
+        detail: `${totalCount} títulos emitidos`,
+        badge: '100%',
+        badgeClass: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
+        activeClass: 'border-blue-600 dark:border-blue-500 ring-1 ring-blue-600 dark:ring-blue-500',
+      },
+      {
+        id: 'pago',
+        label: 'Títulos Liquidados',
+        count: pagosCount,
+        amount: totalPago,
+        detail: `${pagosCount} boletos compensados`,
+        badge: totalCount > 0 ? `${Math.round((pagosCount / totalCount) * 100)}%` : '0%',
+        badgeClass: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800',
+        activeClass: 'border-emerald-600 dark:border-emerald-500 ring-1 ring-emerald-600 dark:ring-emerald-500',
+      },
+      {
+        id: 'pendente',
+        label: 'A Compensar',
+        count: pendentesCount,
+        amount: totalPendente,
+        detail: `${pendentesCount} no prazo de vencimento`,
+        badge: totalCount > 0 ? `${Math.round((pendentesCount / totalCount) * 100)}%` : '0%',
+        badgeClass: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800',
+        activeClass: 'border-blue-600 dark:border-blue-500 ring-1 ring-blue-600 dark:ring-blue-500',
+      },
+      {
+        id: 'vencido',
+        label: 'Vencidos / Em Mora',
+        count: vencidosCount,
+        amount: totalVencido,
+        detail: `${vencidosCount} requer atenção`,
+        badge: totalCount > 0 ? `${Math.round((vencidosCount / totalCount) * 100)}%` : '0%',
+        badgeClass: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800',
+        activeClass: 'border-rose-600 dark:border-rose-500 ring-1 ring-rose-600 dark:ring-rose-500',
+      },
+    ];
+  }, [boletos]);
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">

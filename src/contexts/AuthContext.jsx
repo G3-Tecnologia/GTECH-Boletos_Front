@@ -1,25 +1,25 @@
-import { createContext, useContext, useState, useCallback, useMemo } from 'react';
-import { MOCK_USERS } from '../data/mockData';
-import { onlyNumbers } from '../utils/formatters';
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useContext, useState, useCallback, useMemo, useEffect } from 'react';
+import { cleanAlphanumeric, formatDocument, validateDocument } from '../utils/formatters';
+import { authService } from '../services/authService';
 
 /**
- * Contexto de autenticação da aplicação
- * Gerencia estado de login, sessão e dados do usuário
- *
- * NOTA DE SEGURANÇA: Em produção, a autenticação deve ser feita
- * via API com tokens JWT, httpOnly cookies e refresh tokens.
- * Este contexto é apenas para demonstração do fluxo visual.
+ * Contexto de autenticação corporativo
+ * Gerencia sessão, validação com o backend financeiro e controle de tentativas.
  */
 
-const AuthContext = createContext(null);
+const DEFAULT_AUTH_CONTEXT = {
+  user: null,
+  isAuthenticated: false,
+  login: async () => ({ success: false, error: 'Provedor de autenticação indisponível' }),
+  logout: () => {},
+  loginAttempts: 0,
+  isLockedOut: false,
+};
 
-// Chave para sessionStorage (mais seguro que localStorage para sessões)
+const AuthContext = createContext(DEFAULT_AUTH_CONTEXT);
+
 const SESSION_KEY = 'gtech_session';
-
-/**
- * Controle de tentativas de login para brute-force protection
- * Em produção: implementar rate limiting no backend
- */
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 5 * 60 * 1000; // 5 minutos
 
@@ -29,7 +29,6 @@ export function AuthProvider({ children }) {
       const stored = sessionStorage.getItem(SESSION_KEY);
       if (stored) {
         const parsed = JSON.parse(stored);
-        // Verifica se a sessão ainda é válida (expira em 30 min)
         if (parsed.expiresAt && Date.now() < parsed.expiresAt) {
           return parsed.user;
         }
@@ -45,88 +44,103 @@ export function AuthProvider({ children }) {
   const [lockoutUntil, setLockoutUntil] = useState(null);
 
   /**
-   * Realiza autenticação do usuário
-   * @param {string} document - CPF ou CNPJ
-   * @param {string} password - Senha do usuário
-   * @returns {{ success: boolean, error?: string }}
+   * Realiza autenticação do cliente contra a API real do banco de dados
+   * @param {string} document - CPF ou CNPJ informado
+   * @param {string} password - Senha de acesso
+   * @returns {Promise<{ success: boolean, error?: string }>}
    */
-  const login = useCallback((document, password) => {
-    // Verifica lockout
-    if (lockoutUntil && Date.now() < lockoutUntil) {
-      const remainingMinutes = Math.ceil((lockoutUntil - Date.now()) / 60000);
-      return {
-        success: false,
-        error: `Muitas tentativas. Aguarde ${remainingMinutes} minuto(s) para tentar novamente.`,
-      };
-    }
-
-    // Reset lockout se expirou
-    if (lockoutUntil && Date.now() >= lockoutUntil) {
-      setLockoutUntil(null);
-      setLoginAttempts(0);
-    }
-
-    const documentDigits = onlyNumbers(document);
-
-    // Busca usuário pelo documento
-    const foundUser = MOCK_USERS.find(
-      (u) => u.documentRaw === documentDigits
-    );
-
-    if (!foundUser || foundUser.password !== password) {
-      const newAttempts = loginAttempts + 1;
-      setLoginAttempts(newAttempts);
-
-      if (newAttempts >= MAX_LOGIN_ATTEMPTS) {
-        setLockoutUntil(Date.now() + LOCKOUT_DURATION_MS);
+  const login = useCallback(
+    async (document, password) => {
+      if (lockoutUntil && Date.now() < lockoutUntil) {
+        const remainingMinutes = Math.ceil((lockoutUntil - Date.now()) / 60000);
         return {
           success: false,
-          error: `Conta bloqueada por excesso de tentativas. Aguarde 5 minutos.`,
+          error: `Muitas tentativas. Aguarde ${remainingMinutes} minuto(s) para tentar novamente.`,
         };
       }
 
-      return {
-        success: false,
-        error: `CPF/CNPJ ou senha inválidos. Tentativa ${newAttempts} de ${MAX_LOGIN_ATTEMPTS}.`,
-      };
-    }
+      if (lockoutUntil && Date.now() >= lockoutUntil) {
+        setLockoutUntil(null);
+        setLoginAttempts(0);
+      }
 
-    // Login bem-sucedido
-    setLoginAttempts(0);
-    setLockoutUntil(null);
+      const rawDoc = cleanAlphanumeric(document);
+      const docValidation = validateDocument(document);
 
-    // Dados seguros do usuário (sem senha)
-    const safeUser = {
-      id: foundUser.id,
-      name: foundUser.name,
-      document: foundUser.document,
-      email: foundUser.email,
-      type: foundUser.type,
-    };
+      if (!docValidation.valid) {
+        return {
+          success: false,
+          error: 'Informe um CPF ou CNPJ válido.',
+        };
+      }
 
-    // Salva sessão com expiração de 30 minutos
-    const session = {
-      user: safeUser,
-      expiresAt: Date.now() + 30 * 60 * 1000,
-    };
+      if (!password || password.trim().length < 4) {
+        return {
+          success: false,
+          error: 'Informe a senha de acesso vinculada ao seu documento.',
+        };
+      }
 
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    setUser(safeUser);
+      try {
+        const response = await authService.loginCustomer(rawDoc, password.trim());
 
-    return { success: true };
-  }, [loginAttempts, lockoutUntil]);
+        setLoginAttempts(0);
+        setLockoutUntil(null);
 
-  /**
-   * Realiza logout do usuário e limpa sessão
-   */
+        const safeUser = {
+          id: `usr_${rawDoc}`,
+          name: response.razaoSocial || `Cliente ${rawDoc.slice(-4)}`,
+          document: response.document || formatDocument(rawDoc),
+          documentRaw: rawDoc,
+          token: response.token,
+          type: rawDoc.length > 11 ? 'PJ' : 'PF',
+        };
+
+        // Salva sessão segura com expiração de 4 horas
+        const session = {
+          user: safeUser,
+          expiresAt: Date.now() + 4 * 60 * 60 * 1000,
+        };
+
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        setUser(safeUser);
+
+        return { success: true };
+      } catch (err) {
+        const newAttempts = loginAttempts + 1;
+        setLoginAttempts(newAttempts);
+
+        if (newAttempts >= MAX_LOGIN_ATTEMPTS) {
+          setLockoutUntil(Date.now() + LOCKOUT_DURATION_MS);
+          return {
+            success: false,
+            error: 'Conta bloqueada temporariamente por excesso de tentativas. Aguarde 5 minutos.',
+          };
+        }
+
+        const msg = err?.message || 'Falha ao autenticar. Verifique o documento e a senha digitada.';
+        return {
+          success: false,
+          error: `${msg} (Tentativa ${newAttempts} de ${MAX_LOGIN_ATTEMPTS})`,
+        };
+      }
+    },
+    [loginAttempts, lockoutUntil]
+  );
+
   const logout = useCallback(() => {
     sessionStorage.removeItem(SESSION_KEY);
     setUser(null);
   }, []);
 
-  /**
-   * Verifica se o usuário está autenticado
-   */
+  useEffect(() => {
+    function handleUnauthorized() {
+      logout();
+    }
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
+  }, [logout]);
+
   const isAuthenticated = useMemo(() => !!user, [user]);
 
   const contextValue = useMemo(
@@ -148,14 +162,7 @@ export function AuthProvider({ children }) {
   );
 }
 
-/**
- * Hook customizado para acessar o contexto de autenticação
- * @returns {Object} Dados e funções de autenticação
- */
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth deve ser utilizado dentro de um AuthProvider');
-  }
-  return context;
+  return context || DEFAULT_AUTH_CONTEXT;
 }

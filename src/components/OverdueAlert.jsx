@@ -1,9 +1,25 @@
+import { useMemo } from 'react';
 import { calcularDiasAtraso, formatCurrency } from '../utils/formatters';
 
 export default function OverdueAlert({ boletos, onSelectOverdueFilter }) {
-  const vencidos = boletos.filter((b) => b.status === 'vencido');
+  const { count, maiorAtraso, totalValorVencido } = useMemo(() => {
+    let qtd = 0;
+    let maxAtraso = 0;
+    let somaValor = 0;
 
-  if (vencidos.length === 0) {
+    for (const b of boletos) {
+      if (b.status === 'vencido') {
+        qtd++;
+        somaValor += b.valor || 0;
+        const atraso = Math.max(0, calcularDiasAtraso(b.dataVencimento));
+        if (atraso > maxAtraso) maxAtraso = atraso;
+      }
+    }
+
+    return { count: qtd, maiorAtraso: maxAtraso, totalValorVencido: somaValor };
+  }, [boletos]);
+
+  if (count === 0) {
     return (
       <div className="bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl px-4 py-3 flex items-center justify-between text-xs sm:text-sm transition-colors">
         <div className="flex items-center gap-2.5 text-emerald-900 dark:text-emerald-300">
@@ -21,12 +37,6 @@ export default function OverdueAlert({ boletos, onSelectOverdueFilter }) {
     );
   }
 
-  const maiorAtraso = Math.max(
-    ...vencidos.map((b) => Math.max(0, calcularDiasAtraso(b.dataVencimento)))
-  );
-
-  const totalValorVencido = vencidos.reduce((acc, b) => acc + b.valor, 0);
-
   return (
     <div className="bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm transition-colors">
       <div className="flex items-start sm:items-center gap-3">
@@ -38,7 +48,7 @@ export default function OverdueAlert({ boletos, onSelectOverdueFilter }) {
 
         <div className="text-rose-900 dark:text-rose-200 leading-relaxed">
           <span className="font-bold">
-            {vencidos.length === 1 ? '1 boleto em atraso' : `${vencidos.length} boletos em atraso`}:
+            {count === 1 ? '1 boleto em atraso' : `${count} boletos em atraso`}:
           </span>{' '}
           Vencimento expirado há <strong>{maiorAtraso} dia{maiorAtraso > 1 ? 's' : ''}</strong>. Montante total em aberto:{' '}
           <strong className="tabular-nums font-mono font-bold text-rose-950 dark:text-rose-100">{formatCurrency(totalValorVencido)}</strong>.

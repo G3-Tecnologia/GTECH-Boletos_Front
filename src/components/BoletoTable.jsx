@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { formatCurrency, formatDate, calcularDiasAtraso } from '../utils/formatters';
+import { boletoService } from '../services/boletoService';
 import BoletoModal from './BoletoModal';
 
 export default function BoletoTable({ boletos, onResetFilters }) {
   const [expandedId, setExpandedId] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
   const [selectedBoletoModal, setSelectedBoletoModal] = useState(null);
 
   const toggleExpand = (id) => {
@@ -21,6 +23,20 @@ export default function BoletoTable({ boletos, onResetFilters }) {
   const handleOpenModal = (e, boleto) => {
     e.stopPropagation();
     setSelectedBoletoModal(boleto);
+  };
+
+  const handleDownloadPdf = async (e, boleto) => {
+    e.stopPropagation();
+    if (downloadingId === boleto.id) return;
+    setDownloadingId(boleto.id);
+    try {
+      await boletoService.baixarPdfBoleto(boleto.id, boleto.nomeArquivoPdf);
+    } catch (err) {
+      console.error('Erro ao baixar PDF:', err);
+      alert('Não foi possível obter o PDF do boleto. Verifique se o servidor está ativo.');
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   if (boletos.length === 0) {
@@ -74,6 +90,7 @@ export default function BoletoTable({ boletos, onResetFilters }) {
           {boletos.map((boleto) => {
             const isExpanded = expandedId === boleto.id;
             const isCopied = copiedId === boleto.id;
+            const isDownloading = downloadingId === boleto.id;
             const diasAtraso = boleto.status === 'vencido' ? Math.max(0, calcularDiasAtraso(boleto.dataVencimento)) : 0;
 
             // Badges sutis e limpos
@@ -161,6 +178,7 @@ export default function BoletoTable({ boletos, onResetFilters }) {
 
                   {/* Ações */}
                   <div className="col-span-2 flex items-center justify-end gap-1.5">
+                    {/* Botão Copiar Linha Digitável */}
                     <button
                       type="button"
                       onClick={(e) => handleCopyCode(e, boleto)}
@@ -182,6 +200,27 @@ export default function BoletoTable({ boletos, onResetFilters }) {
                       )}
                     </button>
 
+                    {/* Botão Baixar PDF Direto */}
+                    <button
+                      type="button"
+                      onClick={(e) => handleDownloadPdf(e, boleto)}
+                      disabled={isDownloading}
+                      className="p-1.5 rounded-lg text-xs font-medium border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 bg-white dark:bg-slate-800 transition-colors cursor-pointer"
+                      title="Baixar arquivo PDF oficial"
+                    >
+                      {isDownloading ? (
+                        <svg className="w-3.5 h-3.5 animate-spin text-blue-600" fill="none" viewBox="0 0 24 24">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth={4} />
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                        </svg>
+                      ) : (
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                        </svg>
+                      )}
+                    </button>
+
+                    {/* Botão Ver Modal */}
                     <button
                       type="button"
                       onClick={(e) => handleOpenModal(e, boleto)}
@@ -190,6 +229,7 @@ export default function BoletoTable({ boletos, onResetFilters }) {
                       Boleto
                     </button>
 
+                    {/* Botão Expandir */}
                     <button
                       type="button"
                       className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 transition-colors"
@@ -247,6 +287,18 @@ export default function BoletoTable({ boletos, onResetFilters }) {
                         className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800"
                       >
                         {isCopied ? 'Copiado!' : 'Copiar'}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => handleDownloadPdf(e, boleto)}
+                        disabled={isDownloading}
+                        className="p-1 rounded border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800"
+                        title="Baixar PDF"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                        </svg>
                       </button>
 
                       <button
@@ -318,16 +370,25 @@ export default function BoletoTable({ boletos, onResetFilters }) {
                           <span className="font-medium text-slate-800 dark:text-slate-200">{formatDate(boleto.dataEmissao)}</span>
                         </div>
 
-                        <div className="flex items-end">
+                        <div className="flex items-end gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => handleDownloadPdf(e, boleto)}
+                            disabled={isDownloading}
+                            className="flex-1 py-1.5 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-sm"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                            </svg>
+                            <span>Baixar PDF</span>
+                          </button>
+
                           <button
                             type="button"
                             onClick={(e) => handleOpenModal(e, boleto)}
-                            className="w-full py-1.5 px-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                            className="py-1.5 px-3 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                           >
-                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M6.72 13.829c-.24-1.077-.32-2.197-.32-3.329 0-3.866 3.134-7 7-7s7 3.134 7 7c0 1.132-.08 2.252-.32 3.329M6.72 13.829a8.96 8.96 0 00-3.72 2.371m17.44 0a8.96 8.96 0 00-3.72-2.371M6.72 13.829H17.28m-10.56 0A8.96 8.96 0 013 16.2m18 0a8.96 8.96 0 00-3.72-2.371M3 16.2v4.8A1 1 0 004 22h16a1 1 0 001-1v-4.8M3 16.2c0-1.657 1.343-3 3-3h12c1.657 0 3 1.343 3 3" />
-                            </svg>
-                            <span>Ficha Completa (PDF)</span>
+                            <span>Visualizar</span>
                           </button>
                         </div>
                       </div>

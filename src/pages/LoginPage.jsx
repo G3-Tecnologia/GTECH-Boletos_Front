@@ -1,57 +1,51 @@
 import { useState, useCallback } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { formatDocument, onlyNumbers, validateDocument } from '../utils/formatters';
+import { formatDocument, cleanAlphanumeric, validateDocument } from '../utils/formatters';
+import HelpModal from '../components/HelpModal';
 
 export default function LoginPage() {
   const { login, isLockedOut } = useAuth();
-  const { theme, toggleTheme, isDark } = useTheme();
+  const { toggleTheme, isDark } = useTheme();
   const [document, setDocument] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberDoc, setRememberDoc] = useState(false);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [showForgotPasswordMsg, setShowForgotPasswordMsg] = useState(false);
 
-  const docDigits = onlyNumbers(document);
+  const docDigits = cleanAlphanumeric(document);
   const docValidation = validateDocument(document);
   const docType = docDigits.length > 11 ? 'CNPJ' : 'CPF';
 
   const handleDocumentChange = useCallback((e) => {
-    const raw = onlyNumbers(e.target.value);
-    if (raw.length <= 14) {
+    const raw = cleanAlphanumeric(e.target.value);
+    if (raw.length <= 18) {
       setDocument(formatDocument(raw));
     }
   }, []);
-
-  const fillDemoAccount = (doc, pwd) => {
-    setDocument(doc);
-    setPassword(pwd);
-    setError('');
-  };
 
   const handleSubmit = useCallback(
     async (e) => {
       e.preventDefault();
       setError('');
 
-      const rawDoc = onlyNumbers(document);
-      if (rawDoc.length < 11) {
-        setError('Por favor, informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.');
+      const rawDoc = cleanAlphanumeric(document);
+      if (rawDoc.length < 11 || rawDoc.length > 18) {
+        setError('Por favor, informe um CPF ou CNPJ válido.');
         return;
       }
 
-      if (!password || password.length < 6) {
-        setError('A senha deve possuir no mínimo 6 caracteres.');
+      if (!password || password.trim().length < 4) {
+        setError('Por favor, informe a senha de acesso vinculada ao documento.');
         return;
       }
 
       setIsLoading(true);
 
-      // Simulação de segurança / latência
-      await new Promise((resolve) => setTimeout(resolve, 500));
-
-      const result = login(document, password);
+      const result = await login(document, password);
 
       if (!result.success) {
         setError(result.error);
@@ -64,32 +58,48 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex flex-col justify-between text-slate-800 dark:text-slate-100 transition-colors">
-      {/* Barra Superior Institucional */}
-      <header className="w-full bg-white dark:bg-slate-900 border-b border-slate-200/80 dark:border-slate-800 px-6 py-4 transition-colors">
-        <div className="max-w-6xl mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm">
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+      {/* Barra Superior Institucional Responsiva */}
+      <header className="sticky top-0 z-30 w-full bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors shadow-xs">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
+          {/* Logo e Título */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-sm shrink-0">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
               </svg>
             </div>
-            <div>
-              <span className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
+            <div className="min-w-0 flex items-center">
+              <span className="text-sm xs:text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight truncate">
                 Portal <span className="text-blue-600 dark:text-blue-400">Financeiro</span>
               </span>
-              <span className="hidden sm:inline-block ml-2 text-xs text-slate-400 font-normal border-l border-slate-200 dark:border-slate-700 pl-2">
+              <span className="hidden md:inline-block ml-2.5 text-xs text-slate-400 dark:text-slate-500 font-normal border-l border-slate-200 dark:border-slate-700 pl-2.5 whitespace-nowrap">
                 Consulta de Títulos e Boletos
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            {/* Botão Dark / Light Mode no Login */}
+          {/* Ações da Direita */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+            {/* Botão de Ajuda */}
+            <button
+              type="button"
+              onClick={() => setIsHelpOpen(true)}
+              className="h-8 sm:h-9 px-2.5 sm:px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:border-blue-300 dark:hover:border-blue-600 text-xs font-medium flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+              title="Central de Atendimento e Ajuda"
+            >
+              <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 dark:text-blue-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H8.25m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0H12m4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm0 0h-.375M21 12c0 4.556-4.03 8.25-9 8.25a9.764 9.764 0 01-2.555-.337A5.972 5.972 0 015.41 20.97a.75.75 0 01-.849-.849c.14-.653.407-1.268.78-1.802A7.986 7.986 0 013 12c0-4.556 4.03-8.25 9-8.25s9 3.694 9 8.25z" />
+              </svg>
+              <span>Ajuda</span>
+            </button>
+
+            {/* Botão Dark / Light Mode */}
             <button
               type="button"
               onClick={toggleTheme}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition-all cursor-pointer flex items-center justify-center shadow-xs"
               title={isDark ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
+              aria-label={isDark ? 'Mudar para Modo Claro' : 'Mudar para Modo Escuro'}
             >
               {isDark ? (
                 <svg className="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -105,41 +115,45 @@ export default function LoginPage() {
         </div>
       </header>
 
-      {/* Conteúdo Central */}
-      <main className="flex-1 flex items-center justify-center px-4 py-10 sm:py-14">
+      {/* Card de Login Centralizado */}
+      <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-md">
-          {/* Card Principal de Login */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-6 sm:p-8 transition-colors">
+          {/* Caixa de Entrada */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-[0_4px_20px_rgba(0,0,0,0.05)] p-6 sm:p-8 transition-colors">
+            {/* Título do Card */}
             <div className="mb-6">
-              <h1 className="text-center text-xl font-bold text-slate-900 dark:text-white tracking-tight">
-                Acesse sua conta
+              <h1 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight">
+                Acesse seus títulos
               </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                Informe seus dados para consultar boletos e emitir segundas vias.
+              </p>
             </div>
 
-            {/* Alerta de Erro */}
+            {/* Mensagem de Erro com Ícone */}
             {error && (
-              <div className="mb-5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs sm:text-sm flex items-start gap-2.5">
-                <svg className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <div
+                role="alert"
+                className="mb-5 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2.5"
+              >
+                <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
                 </svg>
                 <span>{error}</span>
               </div>
             )}
 
-            {/* Formulário */}
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {/* Campo CPF / CNPJ */}
+            {/* Formulário de Login */}
+            <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
+              {/* Campo Documento (CPF / CNPJ) */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <label htmlFor="document-input" className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    CPF ou CNPJ
+                    Insira seu acesso:
                   </label>
                   {docDigits.length > 0 && (
-                    <span className={`text-[11px] font-semibold px-2 py-0.5 rounded ${docValidation.valid
-                      ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                      }`}>
-                      {docType} {docValidation.valid ? '✓ Válido' : ''}
+                    <span className="text-[11px] font-medium text-slate-400">
+                      {docType} ({docDigits.length}/{docType === 'CPF' ? 11 : 14})
                     </span>
                   )}
                 </div>
@@ -148,38 +162,48 @@ export default function LoginPage() {
                   <input
                     id="document-input"
                     type="text"
-                    inputMode="numeric"
+                    inputMode="text"
+                    autoComplete="off"
                     value={document}
                     onChange={handleDocumentChange}
-                    placeholder="000.000.000-00 ou 00.000.000/0000-00"
-                    autoComplete="username"
-                    required
-                    className="w-full bg-slate-50/50 dark:bg-slate-800/60 hover:bg-white dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900 transition-all tabular-nums"
+                    placeholder="CPF/CNPJ"
+                    disabled={isLoading || isLockedOut}
+                    maxLength={18}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all"
                   />
+                  {docValidation.valid && (
+                    <span className="absolute right-3 top-3 text-emerald-500" title="Documento válido">
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                      </svg>
+                    </span>
+                  )}
                 </div>
               </div>
 
               {/* Campo Senha */}
               <div>
-                <label htmlFor="password-input" className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Senha
-                </label>
+                <div className="mb-1.5">
+                  <label htmlFor="password-input" className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                    Insira sua senha:
+                  </label>
+                </div>
 
                 <div className="relative">
                   <input
                     id="password-input"
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Digite sua senha de acesso"
-                    autoComplete="current-password"
-                    required
-                    className="w-full bg-slate-50/50 dark:bg-slate-800/60 hover:bg-white dark:hover:bg-slate-800 focus:bg-white dark:focus:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl pl-3.5 pr-10 py-2.5 text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900 transition-all"
+                    placeholder="Senha"
+                    disabled={isLoading || isLockedOut}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 text-sm focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-all"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors p-1"
+                    className="absolute right-3 top-2.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors cursor-pointer"
                     title={showPassword ? 'Ocultar senha' : 'Ver senha'}
                   >
                     {showPassword ? (
@@ -196,29 +220,67 @@ export default function LoginPage() {
                 </div>
               </div>
 
-              {/* Opções Abaixo do Campo de Senha: Lembrar-me e Esqueceu a senha */}
-              <div className="flex items-center justify-between text-xs">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
+              {/* Opções Auxiliares: Lembrar Documento & Esqueceu a Senha */}
+              <div className="flex items-center justify-between pt-1">
+                <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={rememberDoc}
                     onChange={(e) => setRememberDoc(e.target.checked)}
-                    className="w-4 h-4 text-blue-600 border-slate-300 dark:border-slate-700 rounded focus:ring-blue-500"
+                    className="w-3.5 h-3.5 rounded text-blue-600 border-slate-300 dark:border-slate-700 focus:ring-blue-500"
                   />
-                  <span className="text-slate-600 dark:text-slate-400">Lembrar-me</span>
+                  <span className="text-xs text-slate-600 dark:text-slate-400">Lembrar meu documento</span>
                 </label>
 
-                <a
-                  href="#recuperar"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    alert('Em produção, o link de recuperação de senha será enviado para seu e-mail cadastrado.');
-                  }}
-                  className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                <button
+                  type="button"
+                  onClick={() => setShowForgotPasswordMsg((prev) => !prev)}
+                  className="text-xs text-blue-600 dark:text-blue-400 hover:underline cursor-pointer font-medium"
                 >
                   Esqueceu a senha?
-                </a>
+                </button>
               </div>
+
+              {/* Mensagem curta para contato com o suporte */}
+              {showForgotPasswordMsg && (
+                <div
+                  role="alert"
+                  className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/80 text-xs text-blue-900 dark:text-blue-200 animate-in fade-in duration-150"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2">
+                      <svg className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" />
+                      </svg>
+                      <div className="space-y-1">
+                        <p>
+                          Para redefinir sua senha, entre em contato com o nosso <strong>suporte</strong>.
+                        </p>
+                        <a
+                          href="https://wa.me/558195630100?text=Ol%C3%A1!%20Esqueci%20minha%20senha%20do%20Portal%20Financeiro%20e%20preciso%20de%20ajuda%20para%20recuperar."
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 font-semibold text-emerald-700 dark:text-emerald-400 hover:underline pt-0.5"
+                        >
+                          <span>Falar no WhatsApp</span>
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
+                          </svg>
+                        </a>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setShowForgotPasswordMsg(false)}
+                      className="text-blue-400 hover:text-blue-600 dark:hover:text-blue-200 text-sm font-bold leading-none cursor-pointer p-0.5"
+                      title="Fechar aviso"
+                    >
+                      ×
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Botão Entrar */}
               <button
@@ -244,43 +306,6 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
-
-            {/* Seletor de Contas de Demonstração */}
-            <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block mb-2">
-                Ambiente de Demonstração (Clique para preencher)
-              </span>
-
-              <div className="space-y-2">
-                <button
-                  type="button"
-                  onClick={() => fillDemoAccount('123.456.789-00', 'Gtech@2024')}
-                  className="w-full text-left p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between text-xs cursor-pointer"
-                >
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">Maria Silva</span>
-                    <span className="text-slate-400 ml-1.5 font-mono">123.456.789-00</span>
-                  </div>
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
-                    Boleto em atraso
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => fillDemoAccount('12.345.678/0001-90', 'Gtech@2024')}
-                  className="w-full text-left p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 bg-slate-50 dark:bg-slate-800/70 hover:bg-blue-50/50 dark:hover:bg-slate-800 transition-colors flex items-center justify-between text-xs cursor-pointer"
-                >
-                  <div>
-                    <span className="font-semibold text-slate-800 dark:text-slate-200">Tech Solutions</span>
-                    <span className="text-slate-400 ml-1.5 font-mono">12.345.678/0001-90</span>
-                  </div>
-                  <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                    Pessoa Jurídica
-                  </span>
-                </button>
-              </div>
-            </div>
           </div>
 
           {/* Selos de Confiança e Ajuda */}
@@ -296,7 +321,7 @@ export default function LoginPage() {
               <span>Conformidade LGPD</span>
             </div>
             <p className="text-[11px] text-slate-400 dark:text-slate-500">
-              Precisa de ajuda para acessar? Ligue <strong className="text-slate-600 dark:text-slate-300 font-medium">0800 700 4832</strong>
+              Precisa de ajuda para acessar? Ligue <strong className="text-slate-600 dark:text-slate-300 font-medium">+55 81 9563-0100</strong>
             </p>
           </div>
         </div>
@@ -305,10 +330,13 @@ export default function LoginPage() {
       {/* Rodapé Simples e Corporativo */}
       <footer className="w-full bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 py-4 px-6 text-center text-xs text-slate-500 dark:text-slate-400 transition-colors">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>Portal Financeiro • CNPJ 45.123.456/0001-00</span>
+          <span>Portal Financeiro — Sistema de Gestão de Títulos e Boletos</span>
           <span>© {new Date().getFullYear()} Todos os direitos reservados.</span>
         </div>
       </footer>
+
+      {/* Modal de Ajuda com o Assistente Virtual da G3 */}
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </div>
   );
 }

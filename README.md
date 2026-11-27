@@ -34,18 +34,6 @@ Aplicação web front-end desenvolvida com **React**, **Vite** e **Tailwind CSS 
 
 ---
 
-## 👥 Credenciais de Teste / Demonstração
-
-No login, você pode clicar nos botões rápidos de preenchimento ou digitar manualmente:
-
-| Tipo | Usuário | CPF / CNPJ | Senha | Boletos Associados |
-| :--- | :--- | :--- | :--- | :--- |
-| **Pessoa Física (PF)** | Maria Aparecida Silva | `123.456.789-00` | `Gtech@2024` | 5 boletos (1 vencido, 1 pendente, 3 pagos) |
-| **Pessoa Jurídica (PJ)** | Tech Solutions Ltda | `12.345.678/0001-90` | `Gtech@2024` | 5 boletos corporativos (1 vencido, 2 pendentes, 2 pagos) |
-| **Pessoa Física (PF)** | João Carlos Mendes | `987.654.321-00` | `Gtech@2024` | 2 boletos regulares (1 pendente, 1 pago) |
-
----
-
 ## 📋 Funcionalidades Principais
 
 - **Autenticação Unificada por CPF ou CNPJ**: Detecção automática do tipo de documento com indicador visual.

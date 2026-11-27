@@ -1,6 +1,13 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+/* eslint-disable react-refresh/only-export-components */
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 
-const ThemeContext = createContext(null);
+const DEFAULT_THEME_CONTEXT = {
+  theme: 'light',
+  toggleTheme: () => {},
+  isDark: false,
+};
+
+const ThemeContext = createContext(DEFAULT_THEME_CONTEXT);
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {
@@ -9,7 +16,7 @@ export function ThemeProvider({ children }) {
       if (savedTheme === 'dark' || savedTheme === 'light') {
         return savedTheme;
       }
-      return 'light'; // Light padrão por preferência do usuário
+      return 'light';
     } catch {
       return 'light';
     }
@@ -28,12 +35,21 @@ export function ThemeProvider({ children }) {
     }
   }, [theme]);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
-  };
+  }, []);
+
+  const contextValue = useMemo(
+    () => ({
+      theme,
+      toggleTheme,
+      isDark: theme === 'dark',
+    }),
+    [theme, toggleTheme]
+  );
 
   return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, isDark: theme === 'dark' }}>
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   );
@@ -41,8 +57,5 @@ export function ThemeProvider({ children }) {
 
 export function useTheme() {
   const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error('useTheme deve ser utilizado dentro de um ThemeProvider');
-  }
-  return context;
+  return context || DEFAULT_THEME_CONTEXT;
 }
